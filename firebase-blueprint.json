@@ -1,0 +1,121 @@
+{
+  "entities": {
+    "users": {
+      "title": "UserProfile",
+      "description": "User profile information",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "role": { "type": "string", "enum": ["parent", "teacher", "therapist"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role"]
+    },
+    "children": {
+      "title": "Child",
+      "description": "Child profile linked to a parent",
+      "type": "object",
+      "properties": {
+        "parentId": { "type": "string" },
+        "name": { "type": "string" },
+        "age": { "type": "integer" },
+        "interests": { "type": "string" },
+        "behaviorPatterns": { "type": "string" },
+        "goals": { "type": "array", "items": { "type": "string" } },
+        "photoUrl": { "type": "string" }
+      },
+      "required": ["parentId", "name", "age"]
+    },
+    "screenings": {
+      "title": "Screening",
+      "description": "Autism screening results",
+      "type": "object",
+      "properties": {
+        "childId": { "type": "string" },
+        "userId": { "type": "string" },
+        "date": { "type": "string", "format": "date-time" },
+        "score": { "type": "integer" },
+        "preliminaryReport": { "type": "string" }
+      },
+      "required": ["childId", "userId", "score"]
+    },
+    "therapyPlans": {
+      "title": "TherapyPlan",
+      "description": "Personalized therapy plan",
+      "type": "object",
+      "properties": {
+        "childId": { "type": "string" },
+        "type": { "type": "string", "enum": ["speech", "behavior", "sensory", "occupational", "social"] },
+        "status": { "type": "string" },
+        "assignedBy": { "type": "string" }
+      },
+      "required": ["childId", "type", "status"]
+    },
+    "userTasks": {
+      "title": "UserTask",
+      "description": "Daily or therapy tasks for the child",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "isCompleted": { "type": "boolean" },
+        "points": { "type": "integer" },
+        "category": { "type": "string" }
+      },
+      "required": ["userId", "title", "points"]
+    },
+    "achievements": {
+      "title": "Achievement",
+      "description": "Unlocked badges and rewards",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "icon": { "type": "string" },
+        "description": { "type": "string" },
+        "unlockedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title"]
+    },
+    "userStats": {
+      "title": "UserStats",
+      "description": "User gamification statistics",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "points": { "type": "integer" },
+        "level": { "type": "integer" },
+        "badges": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": ["userId", "points", "level"]
+    },
+    "sessions": {
+      "title": "TherapySession",
+      "description": "A record of a completed therapy activity",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "module": { "type": "string" },
+        "activity": { "type": "string" },
+        "score": { "type": "integer" },
+        "date": { "type": "string" },
+        "pointsEarned": { "type": "integer" }
+      },
+      "required": ["userId", "module", "date"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": "users", "description": "User profiles" },
+    "/children/{childId}": { "schema": "children", "description": "Children profiles" },
+    "/screenings/{screeningId}": { "schema": "screenings", "description": "Screening records" },
+    "/therapyPlans/{planId}": { "schema": "therapyPlans", "description": "Therapy plans" },
+    "/userTasks/{taskId}": { "schema": "userTasks", "description": "User tasks" },
+    "/achievements/{achievementId}": { "schema": "achievements", "description": "User achievements" },
+    "/userStats/{userId}": { "schema": "userStats", "description": "User stats" },
+    "/communityPosts/{postId}": { "schema": "communityPosts", "description": "Community hub posts" },
+    "/sessions/{sessionId}": { "schema": "sessions", "description": "Therapy session records" }
+  }
+}

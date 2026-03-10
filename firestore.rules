@@ -1,0 +1,178 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Fields: uid, displayName, email, role, createdAt
+    //
+    // Collection: children
+    // Fields: parentId, name, age, interests, behaviorPatterns, goals, photoUrl
+    //
+    // Collection: screenings
+    // Fields: childId, userId, date, score, preliminaryReport
+    //
+    // Collection: therapyPlans
+    // Fields: childId, type, status, assignedBy, steps
+    //
+    // Collection: progress
+    // Fields: childId, date, milestone, notes
+    //
+    // Collection: userStats
+    // Fields: userId, points, level, badges
+    //
+    // Collection: achievements
+    // Fields: userId, title, icon, description, unlockedAt
+    //
+    // Collection: userTasks
+    // Fields: userId, title, description, isCompleted, points, category, createdAt
+    //
+    // Collection: communityPosts
+    // Fields: authorId, authorName, title, content, type, createdAt, likes
+    //
+    // Collection: notifications
+    // Fields: userId, title, message, isRead, type, date
+    //
+    // Collection: sessions
+    // Fields: userId, module, activity, score, date, pointsEarned
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "vedantadmane721@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isParent(childId) {
+      return isAuthenticated() && get(/databases/$(database)/documents/children/$(childId)).data.parentId == request.auth.uid;
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidDateString(dateStr) {
+      return dateStr is string && dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*Z?$");
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data) {
+      return data.uid is string && 
+             isValidEmail(data.email) &&
+             data.role in ['parent', 'teacher', 'therapist', 'admin'];
+    }
+
+    function isValidSession(data) {
+      return data.userId is string &&
+             data.module is string &&
+             isValidDateString(data.date);
+    }
+
+    function isValidChild(data) {
+      return data.parentId is string &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.age is int && data.age >= 0;
+    }
+
+    function isValidStats(data) {
+      return data.userId is string &&
+             data.points is int && data.points >= 0 &&
+             data.level is int && data.level >= 1;
+    }
+
+    function isValidProgress(data) {
+      return data.childId is string &&
+             isValidDateString(data.date) &&
+             data.milestone is string && data.milestone.size() > 0;
+    }
+
+    function isValidTask(data) {
+      return data.userId is string &&
+             data.title is string && data.title.size() > 0 &&
+             data.points is int && data.points >= 0;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isOwner(userId) && isValidUser(request.resource.data) && request.resource.data.role != 'admin';
+      allow update: if (isOwner(userId) && isValidUser(request.resource.data) && request.resource.data.role == resource.data.role) || isAdmin();
+    }
+
+    match /children/{childId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && request.resource.data.parentId == request.auth.uid && isValidChild(request.resource.data);
+      allow update: if isAuthenticated() && resource.data.parentId == request.auth.uid && isValidChild(request.resource.data);
+      allow delete: if isAuthenticated() && resource.data.parentId == request.auth.uid;
+    }
+
+    match /userStats/{userId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isOwner(userId) && isValidStats(request.resource.data);
+    }
+
+    match /achievements/{achievementId} {
+      allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+    }
+
+    match /screenings/{screeningId} {
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isParent(resource.data.childId));
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+    }
+
+    match /progress/{progressId} {
+      allow read: if isAuthenticated() && isParent(resource.data.childId);
+      allow create: if isAuthenticated() && isParent(request.resource.data.childId) && isValidProgress(request.resource.data);
+    }
+
+    match /therapyPlans/{planId} {
+      allow read: if isAuthenticated() && isParent(resource.data.childId);
+      allow create: if isAuthenticated(); 
+      allow update: if isAuthenticated();
+    }
+
+    match /userTasks/{taskId} {
+      allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow create, update: if isAuthenticated() && request.resource.data.userId == request.auth.uid && isValidTask(request.resource.data);
+      allow delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
+    }
+
+    match /communityPosts/{postId} {
+      allow read: if true;
+      allow create: if isAuthenticated();
+      allow update, delete: if isAuthenticated() && resource.data.authorId == request.auth.uid;
+    }
+
+    match /notifications/{notificationId} {
+      allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow update: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow create: if isAuthenticated();
+    }
+
+    match /sessions/{sessionId} {
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid && isValidSession(request.resource.data);
+    }
+  }
+}
